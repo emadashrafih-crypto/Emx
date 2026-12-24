@@ -4,14 +4,14 @@ N = 10
 URL = "https://query1.finance.yahoo.com/v8/finance/chart/GC=F"
 
 def candles():
-    r = requests.get(URL, params={"interval": "5m", "range": "5d"},
+    r = requests.get(URL, params={"interval": "60m", "range": "3mo"},
                      headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
     r.raise_for_status()
     d = r.json()["chart"]["result"][0]
     vol = dict(zip(d["timestamp"], d["indicators"]["quote"][0]["volume"]))
 
     j = requests.get("https://api.twelvedata.com/time_series", params={
-        "symbol": "XAU/USD", "interval": "5min", "outputsize": 500,
+        "symbol": "XAU/USD", "interval": "1h", "outputsize": 500,
         "timezone": "UTC", "apikey": os.environ["TD_KEY"]}, timeout=20).json()
     if "values" not in j:
         raise SystemExit("TwelveData: " + str(j.get("message")))
@@ -19,7 +19,7 @@ def candles():
     out = []
     for v in reversed(j["values"]):
         t = calendar.timegm(time.strptime(v["datetime"], "%Y-%m-%d %H:%M:%S"))
-        if vol.get(t) is not None and t + 300 <= time.time():
+        if vol.get(t) is not None and t + 3600 <= time.time():
             out.append((float(v["high"]), float(v["low"]),
                         float(v["close"]), vol[t], t))
     return out
@@ -41,7 +41,7 @@ def signal(c, end):
                 sl = l - 0.2 * atr if buy else h + 0.2 * atr
                 tp = close + 2 * (close - sl)
                 side = "خرید" if buy else "فروش"
-                return f"طلا | {side}\nقیمت: {close:.2f}\nSL: {sl:.2f}\nTP: {tp:.2f}"
+                return f"طلا H1 | {side}\nقیمت: {close:.2f}\nSL: {sl:.2f}\nTP: {tp:.2f}"
         if bsl is not None and h > bsl: bsl = None
         if ssl is not None and l < ssl: ssl = None
 
@@ -58,10 +58,10 @@ if len(c) < 100:
     raise SystemExit("داده کافی نیست")
 
 if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
-    send(f"✅ ربات وصل است\nقیمت انس: {c[-1][2]:.2f}")
+    send(f"✅ ربات وصل است (H1)\nقیمت انس: {c[-1][2]:.2f}")
 
 for i in range(len(c) - 3, len(c)):
-    if c[i][4] > max(last, time.time() - 1800):
+    if c[i][4] > max(last, time.time() - 3 * 3600):
         text = signal(c, i)
         if text:
             send(text)
