@@ -45,17 +45,24 @@ def signal(c, end):
         if bsl is not None and h > bsl: bsl = None
         if ssl is not None and l < ssl: ssl = None
 
+def send(text):
+    r = requests.post(
+        f"https://api.telegram.org/bot{os.environ['TOKEN']}/sendMessage",
+        data={"chat_id": os.environ["CHAT_ID"], "text": text}, timeout=20)
+    if not r.ok:
+        raise SystemExit(f"Telegram error {r.status_code}: {r.text}")
+
 last = int(open("last.txt").read()) if os.path.exists("last.txt") else 0
 c = candles()
 if len(c) < 100:
     raise SystemExit("داده کافی نیست")
+
+if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+    send(f"✅ ربات وصل است\nقیمت انس: {c[-1][2]:.2f}")
+
 for i in range(len(c) - 3, len(c)):
     if c[i][4] > max(last, time.time() - 1800):
         text = signal(c, i)
         if text:
-            r = requests.post(
-                f"https://api.telegram.org/bot{os.environ['TOKEN']}/sendMessage",
-                data={"chat_id": os.environ["CHAT_ID"], "text": text}, timeout=20)
-            if not r.ok:
-                raise SystemExit(f"Telegram error {r.status_code}")
+            send(text)
 open("last.txt", "w").write(str(c[-1][4]))
